@@ -1,0 +1,1700 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Apex Motors — System Design &amp; Architecture Documentation</title>
+  <script>
+    try {
+      const saved = localStorage.getItem('apex-docs-theme');
+      if (!saved || saved === 'dark') document.documentElement.classList.add('dark');
+    } catch (e) {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    // Same design tokens as web/src/app/globals.css — sky = orange primary, slate = app neutrals
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Manrope', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+          colors: {
+            sky: {
+              50: '#fff5ef', 100: '#ffe7d9', 200: '#ffcaac', 300: '#ffa67c', 400: '#ff9466',
+              500: '#ff7138', 600: '#f45b22', 700: '#d94a10', 800: '#a9380a', 900: '#7d2a08', 950: '#4a1a05',
+            },
+            slate: {
+              50: '#f5f7fa', 100: '#eef1f5', 200: '#d9e0e9', 300: '#c2ccd8', 400: '#758191',
+              500: '#687484', 600: '#46515f', 700: '#2a3441', 800: '#1a212b', 900: '#11161d', 950: '#0b0e12',
+            },
+            emerald: {
+              50: '#ecfdf5', 100: '#d1fae5', 200: '#a7f3d0', 300: '#7fe0b3', 400: '#55d69a',
+              500: '#2fbd7d', 600: '#178a58', 700: '#116b46', 800: '#0f5138', 900: '#0c3d2c',
+            },
+            amber: {
+              50: '#fffbeb', 100: '#fef3c7', 200: '#fde68a', 300: '#f7d488', 400: '#f1c36d',
+              500: '#e0a940', 600: '#a86f0c', 700: '#8a5a0a', 800: '#6b4608', 900: '#4d3206',
+            },
+            purple: {
+              50: '#f5f0ff', 100: '#ede4ff', 200: '#dcccff', 300: '#c9aafb', 400: '#b58cf5',
+              500: '#9f6bea', 600: '#7146cc', 700: '#5b37a8', 800: '#472b85', 900: '#33205f',
+            },
+            rose: {
+              50: '#fff1f2', 100: '#ffe4e6', 200: '#fecdd3', 300: '#f9a8a8', 400: '#f07878',
+              500: '#e35d5d', 600: '#cf3b3b', 700: '#a92f2f', 800: '#852626', 900: '#631d1d',
+            },
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* ── Apex Motors docs theme (mirrors web/src/app/globals.css) ── */
+    :root { color-scheme: dark; }
+    html:not(.dark) { color-scheme: light; }
+    html, body { background: #0b0e12; }
+    html:not(.dark), html:not(.dark) body { background: #eef1f5; }
+    body { font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+
+    /* Ambient atmosphere */
+    .app-atmosphere {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background:
+        radial-gradient(900px 520px at 62% 8%, rgba(255,105,48,.13), transparent 62%),
+        radial-gradient(700px 520px at 100% 0%, rgba(255,140,70,.06), transparent 60%),
+        radial-gradient(800px 600px at 8% 85%, rgba(70,130,200,.08), transparent 60%),
+        radial-gradient(700px 500px at 92% 92%, rgba(98,184,245,.05), transparent 60%),
+        radial-gradient(140% 120% at 50% 40%, transparent 55%, rgba(0,0,0,.55) 100%),
+        linear-gradient(180deg,#0c1015 0%,#0a0d11 100%);
+    }
+    html:not(.dark) .app-atmosphere {
+      background:
+        radial-gradient(900px 520px at 62% 8%, rgba(255,120,60,.14), transparent 62%),
+        radial-gradient(700px 520px at 100% 0%, rgba(255,170,110,.12), transparent 60%),
+        radial-gradient(800px 600px at 8% 85%, rgba(90,150,220,.12), transparent 60%),
+        radial-gradient(700px 500px at 92% 92%, rgba(120,190,245,.1), transparent 60%),
+        linear-gradient(180deg,#f3f5f8 0%,#e8ecf1 100%);
+    }
+
+    /* Glass surfaces */
+    main .rounded-xl, main .rounded-2xl, #mobile-drawer nav, #desktop-nav {
+      backdrop-filter: blur(18px) saturate(120%);
+      -webkit-backdrop-filter: blur(18px) saturate(120%);
+    }
+    #desktop-nav {
+      background: rgba(24,30,39,.62);
+      border: 1px solid rgba(205,216,230,.1);
+      border-radius: 19px;
+      padding: 18px 14px;
+      box-shadow: 0 18px 55px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.045);
+    }
+    html:not(.dark) #desktop-nav {
+      background: rgba(255,255,255,.72);
+      box-shadow: 0 16px 44px rgba(28,40,60,.08), inset 0 1px 0 rgba(255,255,255,.95);
+    }
+    .dark header { box-shadow: 0 14px 40px rgba(0,0,0,.28); }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(205,216,230,.16); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(205,216,230,.28); }
+    * { scrollbar-width: thin; scrollbar-color: rgba(205,216,230,.16) transparent; }
+    html:not(.dark) ::-webkit-scrollbar-thumb { background: rgba(20,32,48,.2); }
+    html:not(.dark) * { scrollbar-color: rgba(20,32,48,.2) transparent; }
+
+    /* Selection + focus */
+    ::selection { background: rgba(255,113,56,.28); color: #ffd9c7; }
+    :focus-visible { outline: 2px solid rgba(255,113,56,.85); outline-offset: 2px; border-radius: 8px; }
+
+    /* Active nav rail — matches the glowing orange sidebar indicator in the app */
+    .nav-link { border-left-width: 3px !important; border-radius: 0 10px 10px 0; padding-top: 4px; padding-bottom: 4px; transition: background .2s ease, color .2s ease, box-shadow .2s ease; }
+    .nav-link:hover { background: linear-gradient(90deg, rgba(255,113,56,.08), transparent); }
+    .nav-link.border-sky-500 { background: linear-gradient(90deg, rgba(255,113,56,.18), transparent 85%) !important; border-left-color: #ff7138 !important; color: #ff9466 !important; font-weight: 700; box-shadow: -3px 0 12px -2px rgba(255,105,48,.6); }
+    html:not(.dark) .nav-link.border-sky-500 { color: #f45b22 !important; }
+
+    .toc-link { transition: color .2s ease, padding-left .2s ease; }
+    .toc-link.text-sky-600 { color: #ff9466; font-weight: 700; }
+    .toc-link.text-sky-600::before { content: ''; display: inline-block; width: 5px; height: 5px; margin-right: 8px; border-radius: 9999px; background: #ff7138; vertical-align: middle; box-shadow: 0 0 8px rgba(255,113,56,.8); }
+    html:not(.dark) .toc-link.text-sky-600 { color: #f45b22; }
+    .filter-btn.bg-sky-500 { box-shadow: 0 6px 18px rgba(255,105,48,.3); }
+
+    /* Code + diagrams */
+    code, .code-badge { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    .code-badge { font-size: .78rem; padding: .12rem .4rem; border-radius: .375rem; }
+    .mermaid svg { max-width: 100%; height: auto; margin: 0 auto; }
+    .bg-grid-slate { background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' width='32' height='32' fill='none' stroke='%2326303c'%3e%3cpath d='M0 .5H31.5V32'/%3e%3c/svg%3e"); }
+    html:not(.dark) .bg-grid-slate { background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' width='32' height='32' fill='none' stroke='%23e2e8f0'%3e%3cpath d='M0 .5H31.5V32'/%3e%3c/svg%3e"); }
+  </style>
+</head>
+<body class="bg-white text-slate-700 dark:bg-slate-950 dark:text-slate-300 selection:bg-sky-500/20 selection:text-sky-600 dark:selection:text-sky-400">
+  <div class="app-atmosphere" aria-hidden="true"></div>
+
+  <!-- Top Sticky Header (Apex Motors app shell style) -->
+  <header class="sticky top-0 z-40 w-full backdrop-blur flex-none transition-colors duration-300 border-b border-slate-900/10 dark:border-slate-50/[0.06] bg-white/85 dark:bg-slate-950/85">
+    <div class="max-w-8xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        <!-- Brand & Breadcrumb -->
+        <div class="flex items-center gap-4">
+          <button id="mobile-menu-btn" type="button" class="lg:hidden p-2 -ml-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200" aria-label="Open navigation">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <a href="#overview" class="flex items-center gap-2.5 tracking-tight">
+            <svg width="32" height="32" viewBox="0 0 48 48" aria-hidden="true" class="shrink-0 drop-shadow-[0_4px_12px_rgba(255,105,48,0.45)]">
+              <defs><linearGradient id="apex-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffb06b"/><stop offset="55%" stop-color="#ff7138"/><stop offset="100%" stop-color="#d9461a"/></linearGradient></defs>
+              <path d="M22 4 L44 44 H33 L22 22 L13.5 38 H25 L20 44 H4 Z" fill="url(#apex-g)"/>
+              <path d="M22 4 L26.5 12.2 L13.5 38 H9 Z" fill="#fff" opacity="0.18"/>
+            </svg>
+            <span class="leading-none">
+              <span class="block text-[15px] font-extrabold tracking-[0.02em] text-slate-900 dark:text-white">APEX</span>
+              <span class="block text-[9px] font-bold tracking-[0.22em] text-slate-500 dark:text-slate-400">MOTORS</span>
+            </span>
+          </a>
+          <span class="hidden sm:inline-flex items-center rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
+            Docs
+          </span>
+          <span class="hidden md:inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-mono text-slate-600 dark:text-slate-400">
+            v2.0 Architecture
+          </span>
+        </div>
+
+        <!-- Quick Filter / Search & Theme Toggle -->
+        <div class="flex items-center gap-3">
+          <div class="relative hidden sm:block">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z"/></svg>
+            <input id="quick-search" type="text" placeholder="Jump to section (e.g. RBAC, Deal, Ledger)..." class="w-64 lg:w-72 pl-9 pr-3 py-2 text-xs rounded-full border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/80 text-slate-700 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500 transition" />
+            <div id="search-results" class="hidden absolute right-0 mt-1.5 w-80 rounded-xl bg-white dark:bg-slate-900 shadow-xl ring-1 ring-slate-900/10 dark:ring-slate-700 p-1.5 z-50 text-xs"></div>
+          </div>
+
+          <div class="h-5 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block"></div>
+
+          <button id="theme-toggle" type="button" class="p-2.5 rounded-full text-sky-500 hover:bg-slate-100 dark:hover:bg-white/5 transition" title="Toggle Dark / Light Theme">
+            <!-- Sun Icon -->
+            <svg id="icon-sun" class="w-5 h-5 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+            <!-- Moon Icon -->
+            <svg id="icon-moon" class="w-5 h-5 block dark:hidden text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Sidebar Drawer -->
+  <div id="mobile-drawer" class="fixed inset-0 z-50 hidden lg:hidden">
+    <div id="mobile-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm"></div>
+    <nav class="fixed top-0 bottom-0 left-0 w-72 bg-white dark:bg-slate-950 p-6 overflow-y-auto border-r border-slate-200 dark:border-slate-800">
+      <div class="flex items-center justify-between mb-6">
+        <span class="font-bold text-slate-900 dark:text-white">System Design Docs</span>
+        <button id="mobile-close-btn" class="p-1.5 text-slate-500 hover:text-slate-800 dark:hover:text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="mobile-nav-clone" class="space-y-6 text-sm"></div>
+    </nav>
+  </div>
+
+  <!-- Main Layout Container -->
+  <div class="relative z-10 max-w-8xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="flex">
+
+      <!-- Left Sidebar Navigation -->
+      <aside class="hidden lg:block w-64 flex-none pr-8 py-10 sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto">
+        <nav id="desktop-nav" class="space-y-7 text-sm">
+          <div>
+            <h5 class="mb-2.5 font-semibold text-xs uppercase tracking-wider text-slate-900 dark:text-slate-200">Getting Started</h5>
+            <ul class="space-y-2 border-l border-slate-200 dark:border-slate-800">
+              <li><a href="#overview" class="nav-link block pl-4 -ml-px border-l border-transparent hover:border-slate-400 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">System Overview</a></li>
+              <li><a href="#architecture" class="nav-link block pl-4 -ml-px border-l border-transparent hover:border-slate-400 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">High-Level Architecture</a></li>
+              <li><a href="#multi-branch" class="nav-link block pl-4 -ml-px border-l border-transparent hover:border-slate-400 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">Multi-Branch Topology</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <h5 class="mb-2.5 font-semibold text-xs uppercase tracking-wider text-slate-900 dark:text-slate-200">Security &amp; Access</h5>
+            <ul class="space-y-2 border-l border-slate-200 dark:border-slate-800">
+              <li><a href="#auth-flow" class="nav-link block pl-4 -ml-px border-l border-transparent hover:border-slate-400 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">Authentication Sequence</a></li>
+              <li><a href="#rbac" class="nav-link block pl-4 -ml-px border-l border-transparent hover:border-slate-400 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">RBAC &amp; Scope Matrix</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <h5 class="mb-2.5 font-semibold text-xs uppercase tracking-wider text-slate-900 dark:text-slate-200">Core Domain Lifecycles</h5>
+            <ul class="space-y-2 border-l border-slate-200 dark:border-slate-800">
+              <li><a href="#erd" class="nav-link block pl-4 -ml-px border-l border-transparent hover:border-slate-400 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">Entity Relationship (ERD)</a></li>
+              <li><a href="#vehicle-lifecycle" class="nav-link block pl-4 -ml-px border-l border-transparent hover:border-slate-400 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">Vehicle Stock Lifecycle</a></li>
+              <li><a href="#deal-pipeline" class="nav-link block pl-4 -ml-px border-l border-transparent hover:border-slate-400 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">Deal &amp; Discount Approval</a></li>
+              <li><a href="#payment-ledger" class="nav-link block pl-4 -ml-px border-l border-transparent hover:border-slate-400 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">Payment &amp; Ledger Flow</a></li>
+              <li><a href="#customer-crm" class="nav-link block pl-4 -ml-px border-l border-transparent hover:border-slate-400 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">Customer CRM Funnel</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <h5 class="mb-2.5 font-semibold text-xs uppercase tracking-wider text-slate-900 dark:text-slate-200">Analytics &amp; Storage</h5>
+            <ul class="space-y-2 border-l border-slate-200 dark:border-slate-800">
+              <li><a href="#analytics-engine" class="nav-link block pl-4 -ml-px border-l border-transparent hover:border-slate-400 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">Analytics &amp; Data Sources</a></li>
+              <li><a href="#storage-ids" class="nav-link block pl-4 -ml-px border-l border-transparent hover:border-slate-400 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">Storage &amp; ID Generators</a></li>
+            </ul>
+          </div>
+          <!-- VIDEOS:NAV:START -->
+          <div>
+            <h5 class="mb-2.5 font-semibold text-xs uppercase tracking-wider text-slate-900 dark:text-slate-200">Feature Videos</h5>
+            <ul class="space-y-2 border-l border-slate-200 dark:border-slate-800">
+              <li><a href="#feature-videos" class="nav-link block pl-4 -ml-px border-l border-transparent hover:border-slate-400 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">How the demos work</a></li>
+              <li><a href="#videos-system-admin" class="nav-link block pl-4 -ml-px border-l border-transparent hover:border-slate-400 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">System Admin</a></li>
+              <li><a href="#videos-system-manager" class="nav-link block pl-4 -ml-px border-l border-transparent hover:border-slate-400 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">System Manager</a></li>
+              <li><a href="#videos-manager" class="nav-link block pl-4 -ml-px border-l border-transparent hover:border-slate-400 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">Branch Manager</a></li>
+              <li><a href="#videos-branch-staff" class="nav-link block pl-4 -ml-px border-l border-transparent hover:border-slate-400 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">Branch Staff</a></li>
+              <li><a href="#videos-buyer" class="nav-link block pl-4 -ml-px border-l border-transparent hover:border-slate-400 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">Buyer</a></li>
+            </ul>
+          </div>
+          <!-- VIDEOS:NAV:END -->
+        </nav>
+      </aside>
+
+      <!-- Main Documentation Content -->
+      <main class="flex-1 min-w-0 py-10 lg:px-12 max-w-4xl">
+
+        <!-- Hero Section -->
+        <section id="overview" class="scroll-mt-24 pb-12 border-b border-slate-200 dark:border-slate-800">
+          <div class="flex flex-wrap items-center gap-2 text-xs font-semibold text-sky-600 dark:text-sky-400 mb-3">
+            <span>SYSTEM ARCHITECTURE SPECIFICATION</span>
+            <span>•</span>
+            <span class="font-mono text-slate-500 dark:text-slate-400">Nov 18, 2026</span>
+            <span>•</span>
+            <span class="font-mono text-slate-500 dark:text-slate-400">@adityamms</span>
+          </div>
+          <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-4">
+            Apex Motors — Dealership Management System Design
+          </h1>
+          <p class="text-base sm:text-lg text-slate-600 dark:text-slate-400 leading-relaxed mb-8">
+            End-to-end architectural blueprint for a multi-branch used-car dealership ERP. Covers browser-persisted state synchronization (<code class="code-badge bg-slate-100 dark:bg-slate-800 text-sky-600 dark:text-sky-400">apex.db.v2</code>), exception-based governance, finite state machines for vehicles and deals, automated double-entry ledger generation, and hybrid live/scaled analytics.
+          </p>
+
+          <!-- Key Architectural Pillars Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40">
+              <div class="text-xs font-mono text-sky-600 dark:text-sky-400 mb-1">STATE ENGINE</div>
+              <div class="font-semibold text-slate-900 dark:text-white text-sm">Single JSON Store</div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Reactive <code class="font-mono">localStorage</code> sync across browser tabs (~4.7 MB cap).</p>
+            </div>
+            <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40">
+              <div class="text-xs font-mono text-emerald-600 dark:text-emerald-400 mb-1">GOVERNANCE</div>
+              <div class="font-semibold text-slate-900 dark:text-white text-sm">Exception-Based</div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Zero listing bottlenecks; management steps in only for &gt;5% discounts &amp; payment audits.</p>
+            </div>
+            <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40">
+              <div class="text-xs font-mono text-amber-600 dark:text-amber-400 mb-1">FINANCE LEDGER</div>
+              <div class="font-semibold text-slate-900 dark:text-white text-sm">Event-Driven TRX</div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Payments, gateway fees, refunds, and expenses auto-post immutable transactions.</p>
+            </div>
+            <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40">
+              <div class="text-xs font-mono text-purple-600 dark:text-purple-400 mb-1">LOCALIZATION</div>
+              <div class="font-semibold text-slate-900 dark:text-white text-sm">Bilingual &amp; Scoped</div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Default ID / EN toggle, IDR currency formatting, and strict 4-branch data isolation.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 1: High-Level Architecture -->
+        <section id="architecture" class="scroll-mt-24 py-12 border-b border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-2 text-xs font-mono text-sky-600 dark:text-sky-400 mb-2">01 // ARCHITECTURE</div>
+          <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white mb-3">High-Level System Architecture</h2>
+          <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
+            The current build operates as a self-contained client-side SPA architecture. Seed data initializes from <code class="code-badge bg-slate-100 dark:bg-slate-800">lib/data.ts</code> into browser storage, while every domain mutation synchronously updates <code class="code-badge bg-slate-100 dark:bg-slate-800">apex.db.v2</code>, emits audit/activity logs, and broadcasts <code class="code-badge bg-slate-100 dark:bg-slate-800">storage</code> events to keep multi-tab sessions consistent.
+          </p>
+
+          <!-- Diagram Card -->
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden mb-6">
+            <div class="flex items-center justify-between px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900">
+              <span class="text-xs font-mono font-medium text-slate-600 dark:text-slate-400">diagram-01: client-state-and-event-bus.mmd</span>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">Mermaid Flowchart</span>
+            </div>
+            <div class="p-6 bg-grid-slate overflow-x-auto">
+              <div class="mermaid">
+flowchart TB
+    subgraph UI["Presentation Layer (Next.js / React SPA)"]
+        direction LR
+        Pages["Modules: Overview • Inventory • Sales • Customers • Branches • Finance • Analytics • Settings"]
+        Controls["Global Controls: Branch Switcher • ID/EN i18n • Dark/Light Theme • Eye Mask"]
+    end
+
+    subgraph Guard["Access & Session Layer (lib/auth.ts)"]
+        Session["apex.session (Staff ID)"]
+        RBAC["RBAC Permission & Branch Scope Guard"]
+    end
+
+    subgraph Domain["Domain Mutation & Business Rules Engine"]
+        InvEngine["Stock & Cost Engine\n(VIN/Plate Uniqueness, Prep Sum)"]
+        DealEngine["Deal & Approval Engine\n(Policy >5% Check, Stock Lock)"]
+        FinEngine["Auto-Ledger Engine\n(TRX-*, Midtrans Sim, Aging)"]
+        AuditEngine["Observability Engine\n(Activities, Audit Log, Notifications)"]
+    end
+
+    subgraph Storage["Browser Persistence Layer (localStorage)"]
+        DB[("apex.db.v2\nSingle JSON State (~4.7MB Cap)")]
+        Notes[("apex.customerNotes.v1")]
+        Seed["Seed Data\n(lib/data.ts & analytics/_data.ts)"]
+    end
+
+    Tab2["Other Open Browser Tabs"]
+
+    Seed -.->|"Initial Boot"| DB
+    Session --> RBAC
+    RBAC --> Pages
+    Pages --> Domain
+    InvEngine & DealEngine & FinEngine --> AuditEngine
+    Domain <-->|"Immediate Read/Write"| DB
+    Pages <--> Notes
+    DB <-->|"window 'storage' Event Sync"| Tab2
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 p-4 flex gap-3.5 text-sm">
+            <svg class="w-5 h-5 text-amber-600 dark:text-amber-400 flex-none mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+            <div>
+              <span class="font-semibold text-amber-900 dark:text-amber-300">Production Migration Boundary:</span>
+              <span class="text-amber-800 dark:text-amber-200/80"> In production, <code class="font-mono text-xs">lib/auth.ts</code> swaps to OAuth/JWT SSO, <code class="font-mono text-xs">apex.db.v2</code> splits into normalized relational tables with optimistic concurrency locks (preventing double-booking a car), and binary attachments (images/PDFs &le; 700 KB) offload to object storage (S3/GCS).</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 2: Multi-Branch Topology -->
+        <section id="multi-branch" class="scroll-mt-24 py-12 border-b border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-2 text-xs font-mono text-sky-600 dark:text-sky-400 mb-2">02 // TOPOLOGY</div>
+          <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white mb-3">Multi-Branch Partitioning &amp; Share Model</h2>
+          <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
+            Every operational entity (<code class="code-badge bg-slate-100 dark:bg-slate-800">Vehicle</code>, <code class="code-badge bg-slate-100 dark:bg-slate-800">Customer</code>, <code class="code-badge bg-slate-100 dark:bg-slate-800">Deal</code>, <code class="code-badge bg-slate-100 dark:bg-slate-800">Expense</code>) is strictly partitioned by a 3-letter immutable <code class="code-badge bg-slate-100 dark:bg-slate-800">branchCode</code>. Headquarters roles (<code class="code-badge bg-slate-100 dark:bg-slate-800">scope = "all"</code>) toggle global or single-branch views dynamically.
+          </p>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+            <div class="rounded-xl border border-slate-200 dark:border-slate-800 p-5 bg-white dark:bg-slate-900/40">
+              <div class="flex items-center justify-between mb-3">
+                <span class="font-bold text-slate-900 dark:text-white">Active Branch Nodes (4)</span>
+                <span class="text-xs font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded">Immutable Codes</span>
+              </div>
+              <ul class="space-y-2.5 text-sm">
+                <li class="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800/80">
+                  <div><span class="font-mono font-semibold text-sky-600 dark:text-sky-400 mr-2">JKS</span> Jakarta Selatan</div>
+                  <span class="text-xs text-slate-500">Mgr: Rizky Hidayat</span>
+                </li>
+                <li class="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800/80">
+                  <div><span class="font-mono font-semibold text-sky-600 dark:text-sky-400 mr-2">BDG</span> Bandung</div>
+                  <span class="text-xs text-slate-500">Mgr: Sari Wulandari</span>
+                </li>
+                <li class="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800/80">
+                  <div><span class="font-mono font-semibold text-sky-600 dark:text-sky-400 mr-2">SBY</span> Surabaya</div>
+                  <span class="text-xs text-slate-500">Mgr: Bagus Santoso</span>
+                </li>
+                <li class="flex items-center justify-between py-1.5">
+                  <div><span class="font-mono font-semibold text-sky-600 dark:text-sky-400 mr-2">TNG</span> Tangerang BSD</div>
+                  <span class="text-xs text-slate-500">Mgr: Dewi Lestari</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="rounded-xl border border-slate-200 dark:border-slate-800 p-5 bg-white dark:bg-slate-900/40">
+              <div class="flex items-center justify-between mb-3">
+                <span class="font-bold text-slate-900 dark:text-white">Branch Lifecycle Rules</span>
+                <span class="text-xs font-mono text-purple-600 dark:text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded">System Admin Only</span>
+              </div>
+              <ul class="space-y-2.5 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+                <li class="flex gap-2">
+                  <span class="text-sky-500 font-bold">1.</span>
+                  <span><strong>Geo-Hierarchy:</strong> Province &rarr; City &rarr; District (Kecamatan) &rarr; Village (Kelurahan) auto-centers map coordinates.</span>
+                </li>
+                <li class="flex gap-2">
+                  <span class="text-sky-500 font-bold">2.</span>
+                  <span><strong>Manager Promotion:</strong> Assigning a Branch Staff as manager auto-promotes role &amp; reassigns branch; re-homing an existing manager cascades their old branch to next manager or <em>Unassigned</em>.</span>
+                </li>
+                <li class="flex gap-2">
+                  <span class="text-sky-500 font-bold">3.</span>
+                  <span><strong>Deactivation Guard:</strong> Blocked if branch holds any <code class="font-mono text-xs">AVAILABLE</code> or <code class="font-mono text-xs">RESERVED</code> vehicles.</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 3: Authentication Sequence -->
+        <section id="auth-flow" class="scroll-mt-24 py-12 border-b border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-2 text-xs font-mono text-sky-600 dark:text-sky-400 mb-2">03 // AUTHENTICATION</div>
+          <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white mb-3">Authentication &amp; Session Guard Sequence</h2>
+          <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
+            Sign-in accepts full email (<code class="code-badge bg-slate-100 dark:bg-slate-800">rizky.h@apexmotors.co.id</code>) or local-part prefix (<code class="code-badge bg-slate-100 dark:bg-slate-800">rizky.h</code>) with shared demo credential <code class="code-badge bg-slate-100 dark:bg-slate-800">apex123</code>, or 1-click impersonation. Active session validation runs on every route transition to immediately evict suspended accounts.
+          </p>
+
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden">
+            <div class="flex items-center justify-between px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900">
+              <span class="text-xs font-mono font-medium text-slate-600 dark:text-slate-400">diagram-02: auth-validation-sequence.mmd</span>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">Sequence Diagram</span>
+            </div>
+            <div class="p-6 bg-grid-slate overflow-x-auto">
+              <div class="mermaid">
+sequenceDiagram
+    actor User
+    participant LoginUI as Sign-In Screen
+    participant Auth as lib/auth.ts
+    participant DB as apex.db.v2 (staff[])
+    participant Store as localStorage (apex.session)
+    participant Router as App Shell & Route Guard
+
+    User->>LoginUI: Submit identifier (email or prefix) + password
+    LoginUI->>Auth: authenticate(identifier, password)
+    Auth->>DB: Lookup staff by email or email.split('@')[0]
+    alt Account not found
+        Auth-->>LoginUI: Error: "Account does not exist"
+    else Password != "apex123"
+        Auth-->>LoginUI: Error: "Invalid password"
+    else status == "Suspended"
+        Auth-->>LoginUI: Error: "Account is suspended"
+    else Valid & Active (or Invited)
+        Auth->>Store: Write staff.id to apex.session
+        Auth-->>Router: Redirect to /overview
+    end
+
+    loop Every Navigation / Session Read
+        Router->>Store: Read apex.session
+        Router->>DB: Verify staff.status != "Suspended"
+        alt Account Suspended Mid-Session
+            Router->>Store: Remove apex.session
+            Router-->>LoginUI: Force Sign-Out
+        else Route Permission Missing (e.g. Staff -> /analytics)
+            Router-->>User: Render No-Access Screen + Link to Overview
+        end
+    end
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 4: RBAC Matrix -->
+        <section id="rbac" class="scroll-mt-24 py-12 border-b border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-2 text-xs font-mono text-sky-600 dark:text-sky-400 mb-2">04 // AUTHORIZATION</div>
+          <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white mb-3">Role-Based Access Control (RBAC) Matrix</h2>
+          <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
+            Separation of duties is strictly enforced: headquarters roles (<code class="code-badge bg-slate-100 dark:bg-slate-800">Super Manager</code>, <code class="code-badge bg-slate-100 dark:bg-slate-800">System Admin</code>) cannot execute branch-level sales, and self-approval is blocked on both discount sign-offs and payment reviews.
+          </p>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-200">
+                  <th class="py-3 px-4 font-semibold">Capability / Module</th>
+                  <th class="py-3 px-3 font-semibold text-center">Branch Staff</th>
+                  <th class="py-3 px-3 font-semibold text-center">Manager</th>
+                  <th class="py-3 px-3 font-semibold text-center">Super Manager</th>
+                  <th class="py-3 px-3 font-semibold text-center">System Admin</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-950">
+                <tr>
+                  <td class="py-3 px-4 font-medium text-slate-900 dark:text-white">Branch Scope</td>
+                  <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-xs">Own (Locked)</span></td>
+                  <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-xs">Own (Locked)</span></td>
+                  <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400 font-mono text-xs">All (Switcher)</span></td>
+                  <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400 font-mono text-xs">All (Switcher)</span></td>
+                </tr>
+                <tr>
+                  <td class="py-3 px-4">Add/Edit Stock, List Vehicles, Repairs</td>
+                  <td class="py-3 px-3 text-center text-emerald-600 dark:text-emerald-400 font-bold">&#10003;</td>
+                  <td class="py-3 px-3 text-center text-emerald-600 dark:text-emerald-400 font-bold">&#10003;</td>
+                  <td class="py-3 px-3 text-center text-slate-400">Read-only</td>
+                  <td class="py-3 px-3 text-center text-slate-400">Read-only</td>
+                </tr>
+                <tr>
+                  <td class="py-3 px-4">Create Deals, Record Payments, Handover</td>
+                  <td class="py-3 px-3 text-center text-emerald-600 dark:text-emerald-400 font-bold">&#10003;</td>
+                  <td class="py-3 px-3 text-center text-emerald-600 dark:text-emerald-400 font-bold">&#10003;</td>
+                  <td class="py-3 px-3 text-center text-slate-400">&#10005;</td>
+                  <td class="py-3 px-3 text-center text-slate-400">&#10005;</td>
+                </tr>
+                <tr>
+                  <td class="py-3 px-4">Discount Sign-Off (&gt;5% Policy) <span class="text-xs text-slate-400 block">Cannot approve own deal</span></td>
+                  <td class="py-3 px-3 text-center text-slate-400">&#10005;</td>
+                  <td class="py-3 px-3 text-center text-emerald-600 dark:text-emerald-400 font-bold">&#10003; (Branch)</td>
+                  <td class="py-3 px-3 text-center text-emerald-600 dark:text-emerald-400 font-bold">&#10003; (Global)</td>
+                  <td class="py-3 px-3 text-center text-slate-400">&#10005;</td>
+                </tr>
+                <tr>
+                  <td class="py-3 px-4">Post-Payment Review (Accept / Dispute) <span class="text-xs text-slate-400 block">Cannot review own entry</span></td>
+                  <td class="py-3 px-3 text-center text-slate-400">&#10005;</td>
+                  <td class="py-3 px-3 text-center text-emerald-600 dark:text-emerald-400 font-bold">&#10003; (Branch)</td>
+                  <td class="py-3 px-3 text-center text-emerald-600 dark:text-emerald-400 font-bold">&#10003; (Global)</td>
+                  <td class="py-3 px-3 text-center text-slate-400">&#10005;</td>
+                </tr>
+                <tr>
+                  <td class="py-3 px-4">Finance Module Access (<code class="font-mono text-xs">finance-view</code>)</td>
+                  <td class="py-3 px-3 text-center text-amber-600 dark:text-amber-400 text-xs">Scoped Actions</td>
+                  <td class="py-3 px-3 text-center text-emerald-600 dark:text-emerald-400 font-bold">&#10003;</td>
+                  <td class="py-3 px-3 text-center text-emerald-600 dark:text-emerald-400 font-bold">&#10003;</td>
+                  <td class="py-3 px-3 text-center text-emerald-600 dark:text-emerald-400 font-bold">&#10003;</td>
+                </tr>
+                <tr>
+                  <td class="py-3 px-4">Analytics Module (<code class="font-mono text-xs">analytics-view</code>)</td>
+                  <td class="py-3 px-3 text-center text-rose-500 font-semibold">Hidden</td>
+                  <td class="py-3 px-3 text-center text-emerald-600 dark:text-emerald-400 font-bold">&#10003;</td>
+                  <td class="py-3 px-3 text-center text-emerald-600 dark:text-emerald-400 font-bold">&#10003;</td>
+                  <td class="py-3 px-3 text-center text-emerald-600 dark:text-emerald-400 font-bold">&#10003;</td>
+                </tr>
+                <tr>
+                  <td class="py-3 px-4">Create Branches, Users, Data Reset</td>
+                  <td class="py-3 px-3 text-center text-slate-400">&#10005;</td>
+                  <td class="py-3 px-3 text-center text-xs text-slate-500">Edit Branch Only</td>
+                  <td class="py-3 px-3 text-center text-xs text-slate-500">Policy Only</td>
+                  <td class="py-3 px-3 text-center text-emerald-600 dark:text-emerald-400 font-bold">&#10003;</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Section 5: Entity Relationship Diagram -->
+        <section id="erd" class="scroll-mt-24 py-12 border-b border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-2 text-xs font-mono text-sky-600 dark:text-sky-400 mb-2">05 // DATA MODEL</div>
+          <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white mb-3">Entity Relationship Diagram (ERD)</h2>
+          <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
+            Schema structure of the unified <code class="code-badge bg-slate-100 dark:bg-slate-800">apex.db.v2</code> JSON store. A vehicle can be referenced by multiple open (<code class="code-badge bg-slate-100 dark:bg-slate-800">Draft</code>) deals simultaneously, but at most one <code class="code-badge bg-slate-100 dark:bg-slate-800">Approved</code> / <code class="code-badge bg-slate-100 dark:bg-slate-800">Completed</code> deal locks it.
+          </p>
+
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden">
+            <div class="flex items-center justify-between px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900">
+              <span class="text-xs font-mono font-medium text-slate-600 dark:text-slate-400">diagram-03: apex-db-v2-schema.mmd</span>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">ER Diagram</span>
+            </div>
+            <div class="p-6 bg-grid-slate overflow-x-auto">
+              <div class="mermaid">
+erDiagram
+    BRANCH ||--o{ STAFF : employs
+    BRANCH ||--o{ VEHICLE : stocks
+    BRANCH ||--o{ CUSTOMER : owns
+    BRANCH ||--o{ DEAL : originates
+    BRANCH ||--o{ EXPENSE : incurs
+
+    VEHICLE ||--o{ DEAL : "negotiated in"
+    VEHICLE ||--o{ REPAIR_TASK : "prepared via"
+    VEHICLE ||--o{ VEHICLE_DOC : attaches
+    VEHICLE ||--o{ EXPENSE : "direct cost"
+
+    CUSTOMER ||--o{ DEAL : enters
+    STAFF ||--o{ DEAL : manages
+
+    DEAL ||--o{ PAYMENT : collects
+    PAYMENT ||--o{ TRANSACTION : generates
+    EXPENSE ||--|| TRANSACTION : posts
+
+    BRANCH {
+        string code PK "JKS, BDG, SBY, TNG"
+        string name
+        string status "Active | Inactive"
+        number monthlyTarget
+        float lat
+        float lng
+    }
+    STAFF {
+        string id PK
+        string email UK
+        string role "Staff|Manager|SuperMgr|Admin"
+        string branchCode FK "or 'all'"
+        string status "Active|Invited|Suspended"
+    }
+    VEHICLE {
+        string stockId PK "JKS-2611-004"
+        string branchCode FK
+        string plate UK "Unique among active"
+        string vin UK "Optional 17-char"
+        string status "MAINTENANCE|AVAILABLE|RESERVED|SOLD|ARCHIVED"
+        string listing "Draft | APPROVED"
+        number purchasePrice
+        number prepCost
+        number askingPrice
+        number inspectionScore
+    }
+    CUSTOMER {
+        string id PK "CUS-0001"
+        string branchCode FK
+        string status "Lead|Active|Customer|Inactive"
+        string segment "VIP|Regular|New"
+        number lifetimeValue
+    }
+    DEAL {
+        string id PK "DL-2611-0012"
+        string vehicleId FK
+        string customerId FK
+        string salesId FK
+        string status "Draft|PendingApproval|Approved|AwaitingPay|PartiallyPaid|Paid|Completed|Cancelled"
+        string stage "Lead|TestDrive|Negotiation|Reservation|Payment|Completed"
+        number frozenListPrice
+        number agreedPrice
+        number depositRequired
+    }
+    PAYMENT {
+        string id PK "PAY-26111803"
+        string dealId FK
+        string method "MidtransVA|BankTransfer|Cash"
+        string status "Awaiting|NeedsConfirmation|Verified|Expired"
+        string reviewStatus "Pending|Accepted|Disputed"
+        number amount
+        string proofRef UK
+    }
+    TRANSACTION {
+        string id PK "TRX-26111801"
+        string category "Deposit|VehicleSale|GatewayFee|Refund|Expense"
+        number amount "+inflow / -outflow"
+        string status "Reconciled|Posted"
+    }
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 6: Vehicle Stock Lifecycle -->
+        <section id="vehicle-lifecycle" class="scroll-mt-24 py-12 border-b border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-2 text-xs font-mono text-sky-600 dark:text-sky-400 mb-2">06 // INVENTORY STATE MACHINE</div>
+          <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white mb-3">Vehicle Stock State Machine</h2>
+          <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
+            Vehicles have no listing approval gate; business rules enforce data integrity on save. Crucially, <code class="code-badge bg-slate-100 dark:bg-slate-800">Draft</code> deals and <code class="code-badge bg-slate-100 dark:bg-slate-800">Pending Approval</code> deals do <strong>not</strong> reserve inventory—allowing parallel negotiations until the first deal confirms or receives discount sign-off.
+          </p>
+
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden mb-6">
+            <div class="flex items-center justify-between px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900">
+              <span class="text-xs font-mono font-medium text-slate-600 dark:text-slate-400">diagram-04: vehicle-status-fsm.mmd</span>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">State Machine</span>
+            </div>
+            <div class="p-6 bg-grid-slate overflow-x-auto">
+              <div class="mermaid">
+stateDiagram-v2
+    [*] --> MAINTENANCE : Save as draft\n(Listing=Draft, Prep=0%, Score=0)
+    [*] --> AVAILABLE : Save & list for sale\n(Listing=APPROVED, Asking > 0)
+
+    MAINTENANCE --> AVAILABLE : List for sale\n(Asking > 0)
+    MAINTENANCE --> ARCHIVED : Archive\n(Withdrawn from prep)
+
+    AVAILABLE --> RESERVED : Deal Confirmed (<=5% disc)\nor Discount Signed Off (>5%)
+    AVAILABLE --> ARCHIVED : Archive\n(Withdrawn from sale)
+
+    RESERVED --> AVAILABLE : Deal Cancelled\n(Releases lock & expires links)
+    RESERVED --> SOLD : Confirm Handover\n(Requires Deal == Paid)
+
+    ARCHIVED --> AVAILABLE : Restore\n(If previously APPROVED)
+    ARCHIVED --> MAINTENANCE : Restore\n(If previously Draft)
+
+    SOLD --> [*] : Terminal State\n(Details locked; Docs still editable)
+              </div>
+            </div>
+          </div>
+
+          <!-- Computed Fields Callout -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs sm:text-sm">
+            <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40">
+              <div class="font-semibold text-slate-900 dark:text-white mb-1">Preparation Progress</div>
+              <p class="text-slate-600 dark:text-slate-400 font-mono text-xs">doneTasks &divide; totalTasks</p>
+              <p class="text-xs text-slate-500 mt-1">Auto-recalculates whenever tasks in the <em>Repairs</em> tab change status.</p>
+            </div>
+            <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40">
+              <div class="font-semibold text-slate-900 dark:text-white mb-1">Dynamic Prep Cost</div>
+              <p class="text-slate-600 dark:text-slate-400 font-mono text-xs">&Sigma;(repairTask.cost) + extraCosts</p>
+              <p class="text-xs text-slate-500 mt-1">Replaces initial estimate once repair tasks exist; feeds gross margin &amp; Finance.</p>
+            </div>
+            <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40">
+              <div class="font-semibold text-slate-900 dark:text-white mb-1">Price Lock Guard</div>
+              <p class="text-slate-600 dark:text-slate-400 font-mono text-xs">status &notin; {RESERVED, SOLD}</p>
+              <p class="text-xs text-slate-500 mt-1">Changing asking price invalidates open Draft deals made at the old price.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 7: Deal & Discount Approval Workflow -->
+        <section id="deal-pipeline" class="scroll-mt-24 py-12 border-b border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-2 text-xs font-mono text-sky-600 dark:text-sky-400 mb-2">07 // SALES &amp; APPROVALS</div>
+          <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white mb-3">Deal Pipeline &amp; Exception Discount Approval</h2>
+          <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
+            Deals progress across a 6-stage Kanban pipeline (<code class="code-badge bg-slate-100 dark:bg-slate-800">Lead &rarr; Test Drive &rarr; Negotiation &rarr; Reservation &rarr; Payment &rarr; Completed</code>). Discounts up to the policy threshold (default <strong>5%</strong>) reserve stock immediately; discounts exceeding 5% route to branch/super management while keeping the car <code class="code-badge bg-slate-100 dark:bg-slate-800">AVAILABLE</code> to rival buyers.
+          </p>
+
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden">
+            <div class="flex items-center justify-between px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900">
+              <span class="text-xs font-mono font-medium text-slate-600 dark:text-slate-400">diagram-05: deal-and-discount-workflow.mmd</span>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">Decision Flow</span>
+            </div>
+            <div class="p-6 bg-grid-slate overflow-x-auto">
+              <div class="mermaid">
+flowchart TD
+    Start(["Create Deal (In-Branch or Remote Link)"]) --> Freeze["Freeze Listing Price on Deal\nCustomer Lead -> Active"]
+    Freeze --> SaveChoice{"Save Action"}
+
+    SaveChoice -->|"Save as open deal"| Draft["Deal: Draft (Stage: Lead / Test Drive / Negotiation)\nVehicle remains AVAILABLE"]
+    Draft --> ConfirmAttempt["Click Confirm"]
+
+    SaveChoice -->|"Confirm directly"| ConfirmAttempt
+    ConfirmAttempt --> ValidCheck{"Vehicle still AVAILABLE &\nList Price unchanged?"}
+    ValidCheck -->|"No (Race Condition / Price Edit)"| Fail["Block Confirmation\n(Must redo or cancel)"]
+
+    ValidCheck -->|"Yes"| DiscCheck{"Discount % > Policy Threshold (5%)?"}
+
+    DiscCheck -->|"No (<= 5%)"| Approved["Deal: Approved (Stage: Reservation)\nVehicle -> RESERVED"]
+    DiscCheck -->|"Yes (> 5%)"| PendingApp["Deal: Pending Approval (Stage: Negotiation)\nVehicle stays AVAILABLE\nNotify Manager & Super Manager"]
+
+    PendingApp --> MgrReview{"Manager / Super Manager Decision\n(Creator Blocked)"}
+    MgrReview -->|"Decline (Reason Required)"| Declined["Deal -> Draft (Stage: Negotiation)\nShow Decline Reason & Notify Sales"]
+    Declined --> Draft
+
+    MgrReview -->|"Sign Off"| StillAvail{"Vehicle still AVAILABLE?"}
+    StillAvail -->|"No (Taken by rival deal)"| Fail
+    StillAvail -->|"Yes"| Approved
+
+    Approved --> PayPhase["Payment Collection & Handover"]
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 8: Payment & Auto-Ledger Flow -->
+        <section id="payment-ledger" class="scroll-mt-24 py-12 border-b border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-2 text-xs font-mono text-sky-600 dark:text-sky-400 mb-2">08 // PAYMENTS &amp; FINANCE</div>
+          <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white mb-3">Payment Channels, Ledger Posting &amp; Post-Review</h2>
+          <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
+            Money enters via <strong>Midtrans Virtual Account</strong> (Option A) or <strong>Staff-Recorded Transfer/Cash</strong> (Option B). Staff-confirmed payments count immediately so customer handovers are never delayed, while queuing an asynchronous audit task for management.
+          </p>
+
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden mb-6">
+            <div class="flex items-center justify-between px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900">
+              <span class="text-xs font-mono font-medium text-slate-600 dark:text-slate-400">diagram-06: payment-to-ledger-pipeline.mmd</span>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">Event Pipeline</span>
+            </div>
+            <div class="p-6 bg-grid-slate overflow-x-auto">
+              <div class="mermaid">
+flowchart LR
+    subgraph Channels["1. Payment Ingestion"]
+        OptA["Option A: Midtrans Payment Link\n(BCA VA • 1 Open Link Max)"]
+        OptB["Option B: Staff Record Payment\n(Transfer/Cash + Unique Proof Ref)"]
+    end
+
+    subgraph Settlement["2. Verification & Auto-Ledger"]
+        SimSettle["Gateway Webhook / Simulate Pay"]
+        Verify["Payment -> Verified (PAY-YYMMDD##)"]
+        TrxA["Post TRX (+Amount, Reconciled)\nPost TRX (-Rp 4.000 Gateway Fee, Posted)"]
+        TrxB["Expire any open Payment Link\nPost TRX (+Amount, Posted)"]
+    end
+
+    subgraph DealEval["3. Deal & Handover"]
+        Recalc["Sum Verified Payments"]
+        PartPaid["0 < Paid < Agreed:\nDeal -> Partially Paid"]
+        FullPaid["Paid >= Agreed:\nDeal -> Paid"]
+        Handover["Confirm Handover:\nDeal -> Completed | Car -> SOLD\nCustomer -> Customer (+LTV)"]
+    end
+
+    subgraph Audit["4. Async Management Review"]
+        Queue["Review Status: Pending"]
+        Accept["Accept -> Marked Reviewed"]
+        DisputeOpen["Dispute (Open Deal):\nPayment -> Expired\nPost TRX (-Refund)\nRecalculate Deal Status"]
+        DisputeClosed["Dispute (Completed Sale):\nFlagged for Follow-up\nNotify Management"]
+    end
+
+    OptA --> SimSettle --> Verify --> TrxA --> Recalc
+    OptB --> Verify --> TrxB --> Recalc
+    OptB --> Queue
+
+    Recalc --> PartPaid
+    Recalc --> FullPaid --> Handover
+
+    Queue --> Accept
+    Queue --> DisputeOpen --> Recalc
+    Queue --> DisputeClosed
+              </div>
+            </div>
+          </div>
+
+          <!-- Transaction Mapping Table -->
+          <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-200">
+                  <th class="py-2.5 px-4 font-semibold">Trigger Event</th>
+                  <th class="py-2.5 px-4 font-semibold">TRX Category</th>
+                  <th class="py-2.5 px-4 font-semibold">Direction</th>
+                  <th class="py-2.5 px-4 font-semibold">Ledger Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-950 font-mono text-xs">
+                <tr>
+                  <td class="py-2.5 px-4 font-sans">Midtrans payment link settled</td>
+                  <td class="py-2.5 px-4 text-sky-600 dark:text-sky-400">Deposit / Vehicle Sale</td>
+                  <td class="py-2.5 px-4 text-emerald-600 dark:text-emerald-400">+ amount</td>
+                  <td class="py-2.5 px-4">Reconciled</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 px-4 font-sans">Midtrans gateway fee deduction</td>
+                  <td class="py-2.5 px-4 text-amber-600 dark:text-amber-400">Gateway Fee</td>
+                  <td class="py-2.5 px-4 text-rose-500">&minus; Rp 4.000</td>
+                  <td class="py-2.5 px-4">Posted</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 px-4 font-sans">Staff-recorded bank transfer / cash</td>
+                  <td class="py-2.5 px-4 text-sky-600 dark:text-sky-400">Deposit / Vehicle Sale</td>
+                  <td class="py-2.5 px-4 text-emerald-600 dark:text-emerald-400">+ amount</td>
+                  <td class="py-2.5 px-4">Posted</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 px-4 font-sans">Payment disputed on open deal</td>
+                  <td class="py-2.5 px-4 text-rose-600 dark:text-rose-400">Refund</td>
+                  <td class="py-2.5 px-4 text-rose-500">&minus; amount</td>
+                  <td class="py-2.5 px-4">Posted</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 px-4 font-sans">Expense recorded (EXP-YYMM###)</td>
+                  <td class="py-2.5 px-4 text-purple-600 dark:text-purple-400">Reconditioning / Transport / OpEx</td>
+                  <td class="py-2.5 px-4 text-rose-500">&minus; amount</td>
+                  <td class="py-2.5 px-4">Posted</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Section 9: Customer CRM Funnel -->
+        <section id="customer-crm" class="scroll-mt-24 py-12 border-b border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-2 text-xs font-mono text-sky-600 dark:text-sky-400 mb-2">09 // CUSTOMER LIFECYCLE</div>
+          <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white mb-3">Automated Customer CRM Progression</h2>
+          <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
+            Customer lifecycle states advance automatically as side effects of sales actions—requiring zero manual status maintenance during active deals. Internal notes persist separately in <code class="code-badge bg-slate-100 dark:bg-slate-800">apex.customerNotes.v1</code>, and identity documents are masked behind role-based checks.
+          </p>
+
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden">
+            <div class="flex items-center justify-between px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900">
+              <span class="text-xs font-mono font-medium text-slate-600 dark:text-slate-400">diagram-07: customer-crm-progression.mmd</span>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">State Progression</span>
+            </div>
+            <div class="p-6 bg-grid-slate overflow-x-auto">
+              <div class="mermaid">
+stateDiagram-v2
+    direction LR
+    [*] --> Lead : Add Customer (CUS-####)\nSegment=New, LTV=0
+    Lead --> Active : Deal Created\n(Updates interest & last-contact)
+    Active --> Customer : Confirm Handover\n(LTV += deal.agreedPrice)
+    Customer --> Active : Repeat Deal Created
+    Lead --> Inactive : Manual Edit
+    Active --> Inactive : Manual Edit
+    Customer --> Inactive : Manual Edit
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 10: Analytics & Hybrid Data Sources -->
+        <section id="analytics-engine" class="scroll-mt-24 py-12 border-b border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-2 text-xs font-mono text-sky-600 dark:text-sky-400 mb-2">10 // BI &amp; ANALYTICS</div>
+          <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white mb-3">Analytics Engine &amp; Data Source Architecture</h2>
+          <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
+            To provide rich 24-month historical charts (Dec 2024 – Nov 2026) alongside interactive demo actions, widgets classify into three computation modes: <span class="font-semibold text-emerald-600 dark:text-emerald-400">Live</span>, <span class="font-semibold text-sky-600 dark:text-sky-400">Scaled</span>, and <span class="font-semibold text-slate-700 dark:text-slate-300">Sample</span>. Finance anchors relative dates ("this month", aging buckets) to a fixed reference clock of <strong>13 Nov 2026</strong>.
+          </p>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <div class="p-4 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20">
+              <div class="flex items-center justify-between mb-2">
+                <span class="font-bold text-emerald-800 dark:text-emerald-300 text-sm">1. Live Metrics</span>
+                <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Real-Time</span>
+              </div>
+              <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                Computed directly from <code class="font-mono">apex.db.v2</code> arrays. Includes Total Inventory, Active Branches, Role Task Queue ("Waiting for you"), Recent Activities, and Analytics &rarr; Stock by Status.
+              </p>
+            </div>
+
+            <div class="p-4 rounded-xl border border-sky-200 dark:border-sky-900/60 bg-sky-50/40 dark:bg-sky-950/20">
+              <div class="flex items-center justify-between mb-2">
+                <span class="font-bold text-sky-800 dark:text-sky-300 text-sm">2. Scaled Metrics</span>
+                <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300">Hybrid</span>
+              </div>
+              <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                Multiplies 24-month historical seed series by <code class="font-mono">branch.revenueMonth / &Sigma;revenueMonth</code> (or <code class="font-mono">salesMonth</code> share for unit charts), or adds browser-completed deals atop seed baselines.
+              </p>
+            </div>
+
+            <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40">
+              <div class="flex items-center justify-between mb-2">
+                <span class="font-bold text-slate-800 dark:text-slate-200 text-sm">3. Fixed Sample</span>
+                <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">Seeded</span>
+              </div>
+              <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                Static benchmark series from <code class="font-mono">analytics/_data.ts</code> (e.g., Sales Funnel conversion ratios, Category Donut mix: SUV 38% / Sedan 27%, Salesperson leaderboards).
+              </p>
+            </div>
+          </div>
+
+          <!-- Interactive Data Source Explorer -->
+          <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Widget Computation Lookup</span>
+              <div class="flex gap-1.5" id="source-filters">
+                <button data-filter="all" class="filter-btn px-2.5 py-1 rounded-md text-xs font-medium bg-sky-500 text-white">All</button>
+                <button data-filter="Live" class="filter-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">Live</button>
+                <button data-filter="Scaled" class="filter-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">Scaled</button>
+                <button data-filter="Sample" class="filter-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">Sample</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                    <th class="py-2 pr-3">Screen / Tab</th>
+                    <th class="py-2 px-3">Widget / Chart</th>
+                    <th class="py-2 px-3">Source</th>
+                    <th class="py-2 pl-3">Formula / Behavior</th>
+                  </tr>
+                </thead>
+                <tbody id="widget-table-body" class="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  <tr data-source="Live">
+                    <td class="py-2 pr-3 font-medium">Overview</td>
+                    <td class="py-2 px-3">Total Inventory &amp; Waiting For You</td>
+                    <td class="py-2 px-3"><span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-mono">Live</span></td>
+                    <td class="py-2 pl-3 text-slate-500 dark:text-slate-400">Filters <code class="font-mono">status &notin; {SOLD, ARCHIVED}</code> &amp; up to 9 role-specific pending tasks</td>
+                  </tr>
+                  <tr data-source="Scaled">
+                    <td class="py-2 pr-3 font-medium">Overview</td>
+                    <td class="py-2 px-3">Sales This Month &amp; Gross Profit</td>
+                    <td class="py-2 px-3"><span class="px-2 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400 font-mono">Scaled</span></td>
+                    <td class="py-2 pl-3 text-slate-500 dark:text-slate-400">Seed monthly baseline + newly completed browser deals in current month</td>
+                  </tr>
+                  <tr data-source="Live">
+                    <td class="py-2 pr-3 font-medium">Analytics &rarr; Inventory</td>
+                    <td class="py-2 px-3">Stock by Status (Donut + Bars)</td>
+                    <td class="py-2 px-3"><span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-mono">Live</span></td>
+                    <td class="py-2 pl-3 text-slate-500 dark:text-slate-400">Real-time count of Available, Reserved, and In Preparation vehicles</td>
+                  </tr>
+                  <tr data-source="Scaled">
+                    <td class="py-2 pr-3 font-medium">Analytics &rarr; Executive</td>
+                    <td class="py-2 px-3">Revenue / Profit / Units Trend</td>
+                    <td class="py-2 px-3"><span class="px-2 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400 font-mono">Scaled</span></td>
+                    <td class="py-2 pl-3 text-slate-500 dark:text-slate-400">24-mo series sliced to N months &times; branch share; <code class="font-mono">&Delta;% = (curr - prev) / prev</code></td>
+                  </tr>
+                  <tr data-source="Sample">
+                    <td class="py-2 pr-3 font-medium">Analytics &rarr; Executive</td>
+                    <td class="py-2 px-3">Target vs Actual Progress</td>
+                    <td class="py-2 px-3"><span class="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono">Sample</span></td>
+                    <td class="py-2 pl-3 text-slate-500 dark:text-slate-400"><code class="font-mono">salesMonth &divide; editableTarget</code> (&ge;100% Met, &ge;85% On Track, else Behind)</td>
+                  </tr>
+                  <tr data-source="Sample">
+                    <td class="py-2 pr-3 font-medium">Analytics &rarr; Finance</td>
+                    <td class="py-2 px-3">Receivables Aging Stacked Bar</td>
+                    <td class="py-2 px-3"><span class="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono">Sample</span></td>
+                    <td class="py-2 pl-3 text-slate-500 dark:text-slate-400">Fixed aging amounts &times; branch share (distinct from live Finance &rarr; Receivables tab)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 11: Deterministic IDs & Storage Constraints -->
+        <section id="storage-ids" class="scroll-mt-24 pt-12">
+          <div class="flex items-center gap-2 text-xs font-mono text-sky-600 dark:text-sky-400 mb-2">11 // CONVENTIONS &amp; LIMITS</div>
+          <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white mb-3">Deterministic ID Formats &amp; Storage Constraints</h2>
+          <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
+            Human-readable business keys encode entity type, branch/date partitioning, and monotonic sequence numbers so staff can reference records verbally over phone or WhatsApp.
+          </p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 mb-6 font-mono text-xs">
+            <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40">
+              <div class="text-slate-400 mb-1">VEHICLE STOCK ID</div>
+              <div class="text-sm font-bold text-sky-600 dark:text-sky-400">JKS-2611-004</div>
+              <div class="font-sans text-slate-500 mt-1">{BRANCH}-{YYMM}-{3-digit seq}</div>
+            </div>
+            <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40">
+              <div class="text-slate-400 mb-1">DEAL NUMBER</div>
+              <div class="text-sm font-bold text-sky-600 dark:text-sky-400">DL-2611-0012</div>
+              <div class="font-sans text-slate-500 mt-1">DL-{YYMM}-{4-digit seq}</div>
+            </div>
+            <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40">
+              <div class="text-slate-400 mb-1">PAYMENT REFERENCE</div>
+              <div class="text-sm font-bold text-sky-600 dark:text-sky-400">PAY-26111803</div>
+              <div class="font-sans text-slate-500 mt-1">PAY-{YYMMDD}{2-digit seq}</div>
+            </div>
+            <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40">
+              <div class="text-slate-400 mb-1">LEDGER TRANSACTION</div>
+              <div class="text-sm font-bold text-sky-600 dark:text-sky-400">TRX-26111801</div>
+              <div class="font-sans text-slate-500 mt-1">TRX-{YYMMDD}{2-digit seq}</div>
+            </div>
+            <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40">
+              <div class="text-slate-400 mb-1">EXPENSE VOUCHER</div>
+              <div class="text-sm font-bold text-sky-600 dark:text-sky-400">EXP-2611009</div>
+              <div class="font-sans text-slate-500 mt-1">EXP-{YYMM}{3-digit seq}</div>
+            </div>
+            <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40">
+              <div class="text-slate-400 mb-1">CUSTOMER RECORD</div>
+              <div class="text-sm font-bold text-sky-600 dark:text-sky-400">CUS-0142</div>
+              <div class="font-sans text-slate-500 mt-1">CUS-{4-digit seq}</div>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-slate-200 dark:border-slate-800 p-4 bg-slate-50/70 dark:bg-slate-900/50 text-xs sm:text-sm space-y-2">
+            <div class="font-semibold text-slate-900 dark:text-white">Browser Storage &amp; Binary Payload Guardrails</div>
+            <ul class="list-disc pl-5 space-y-1 text-slate-600 dark:text-slate-400">
+              <li><strong>Quota Ceiling (~4.7 MB):</strong> Because <code class="font-mono text-xs">localStorage</code> typically caps at 5 MB per origin, uploads are rejected before serialization if total <code class="font-mono text-xs">apex.db.v2</code> size would exceed ~4.7 MB.</li>
+              <li><strong>Media Compression:</strong> Vehicle gallery and proof slip images (JPG/PNG) are client-side resized into base64 data URLs; PDF documents (BPKB, STNK, invoices) are capped at <strong>700 KB</strong> per file.</li>
+              <li><strong>Lazy Copy-on-Write for Sample Vehicles:</strong> Seed vehicles dynamically render sample inspections, repair tasks, and documents until the first user mutation clones the sample arrays onto the vehicle record.</li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- VIDEOS:SECTIONS:START -->
+        <section id="feature-videos" class="scroll-mt-24 py-12 border-t border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-2 text-xs font-mono text-sky-600 dark:text-sky-400 mb-2">12 // FEATURE VIDEOS</div>
+          <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white mb-3">Every Feature, Shown End to End</h2>
+          <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed mb-4">
+            35 short videos walk through every feature from each role's point of view, as one continuous story: the System Admin creates the branch and invites the team, staff list a car, buyers find it on the marketplace, and the sale runs through approval, payment, handover and the books.
+            Each video was recorded automatically with Playwright against the real staff app and web marketplace (Next.js + Supabase). Every step is asserted, and cross-app effects are proven on screen. For example, a car listed by staff appears on the marketplace, a sold car disappears from it, and the Facebook post is marked sold.
+            On-screen narration is in Bahasa Indonesia; secrets are blurred and all business data is fictitious.
+          </p>
+          <div class="flex flex-wrap gap-2 text-xs mb-2">
+            
+            <span class="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono">35/35 videos</span>
+            <span class="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Source: <code class="font-mono">web-automation/</code></span>
+          </div>
+        </section>
+
+        <section id="videos-system-admin" class="scroll-mt-24 py-10 border-t border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-2 text-xs font-mono text-sky-600 dark:text-sky-400 mb-2">ROLE // SYSTEM ADMIN · 10 VIDEOS</div>
+          <h3 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white mb-2">System Admin</h3>
+          <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-6">Sets up the organisation: branches, people, policies and the vehicle catalog. Never touches API keys.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <article id="video-system-admin-01-add-branch" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/system-admin/01-add-branch.webm#t=0.5" aria-label="Add a branch"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 1/35</span><span>system-admin/01-add-branch</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Add a branch</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">Create the first branch. Every manager and staff member belongs to a branch, so the whole story starts here.</p>
+                  <a href="videos/system-admin/01-add-branch.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-system-admin-02-branch-information" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/system-admin/02-branch-information.webm#t=0.5" aria-label="Complete the branch information"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 2/35</span><span>system-admin/02-branch-information</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Complete the branch information</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">Fill in the branch's sales target and operating bank account, then tour the branch detail page.</p>
+                  <a href="videos/system-admin/02-branch-information.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-system-admin-03-invite-manager" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/system-admin/03-invite-manager.webm#t=0.5" aria-label="Invite the branch manager"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 3/35</span><span>system-admin/03-invite-manager</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Invite the branch manager</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">Invite a manager to the branch. The app sends a one-time invitation link (valid 24 hours) by e-mail.</p>
+                  <a href="videos/system-admin/03-invite-manager.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-system-admin-04-assign-branch-manager" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/system-admin/04-assign-branch-manager.webm#t=0.5" aria-label="Assign the branch manager"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 5/35</span><span>system-admin/04-assign-branch-manager</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Assign the branch manager</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">Set the newly joined manager as the branch's head (Manajer cabang).</p>
+                  <a href="videos/system-admin/04-assign-branch-manager.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-system-admin-05-invite-branch-staff" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/system-admin/05-invite-branch-staff.webm#t=0.5" aria-label="Invite branch staff"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 6/35</span><span>system-admin/05-invite-branch-staff</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Invite branch staff</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">Invite a staff member to the branch. They choose their own password through the invitation link.</p>
+                  <a href="videos/system-admin/05-invite-branch-staff.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-system-admin-06-social-sharing-settings" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/system-admin/06-social-sharing-settings.webm#t=0.5" aria-label="Social sharing settings"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 8/35</span><span>system-admin/06-social-sharing-settings</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Social sharing settings</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">Allow staff to share vehicles to Instagram and the company Facebook Page. API keys are not visible to this role.</p>
+                  <a href="videos/system-admin/06-social-sharing-settings.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-system-admin-07-sales-policy" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/system-admin/07-sales-policy.webm#t=0.5" aria-label="Sales policy"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 9/35</span><span>system-admin/07-sales-policy</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Sales policy</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">Set the discount threshold: discounts above it (default 5%) need a branch manager's sign-off.</p>
+                  <a href="videos/system-admin/07-sales-policy.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-system-admin-08-roles-permissions" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/system-admin/08-roles-permissions.webm#t=0.5" aria-label="Users, roles and permissions"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 10/35</span><span>system-admin/08-roles-permissions</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Users, roles and permissions</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">The user list with the invited manager and staff, and the role permission matrix.</p>
+                  <a href="videos/system-admin/08-roles-permissions.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-system-admin-09-vehicle-catalog" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/system-admin/09-vehicle-catalog.webm#t=0.5" aria-label="Vehicle master catalog"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 11/35</span><span>system-admin/09-vehicle-catalog</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Vehicle master catalog</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">Factory specifications and features that staff get automatically when they add stock.</p>
+                  <a href="videos/system-admin/09-vehicle-catalog.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-system-admin-10-add-catalog-entry" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/system-admin/10-add-catalog-entry.webm#t=0.5" aria-label="Add a vehicle catalog entry"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 12/35</span><span>system-admin/10-add-catalog-entry</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Add a vehicle catalog entry</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">Add a new model to the master catalog (stored in Supabase), then prove staff can pick it when adding stock.</p>
+                  <a href="videos/system-admin/10-add-catalog-entry.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+          </div>
+        </section>
+
+        <section id="videos-system-manager" class="scroll-mt-24 py-10 border-t border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-2 text-xs font-mono text-sky-600 dark:text-sky-400 mb-2">ROLE // SYSTEM MANAGER · 2 VIDEOS</div>
+          <h3 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white mb-2">System Manager</h3>
+          <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-6">Holds the technical configuration (API keys, integrations) and the service catalog, with no access to business records.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <article id="video-system-manager-01-system-configuration" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/system-manager/01-system-configuration.webm#t=0.5" aria-label="System configuration"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 13/35</span><span>system-manager/01-system-configuration</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">System configuration</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">Runtime API keys and integration ids (Instagram, Facebook, Midtrans, e-mail) stored encrypted in the database instead of .env. Values are blurred.</p>
+                  <a href="videos/system-manager/01-system-configuration.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-system-manager-02-service-catalog" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/system-manager/02-service-catalog.webm#t=0.5" aria-label="Service catalog"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 14/35</span><span>system-manager/02-service-catalog</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Service catalog</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">Preparation services, parts and workshop prices used when staff plan repairs.</p>
+                  <a href="videos/system-manager/02-service-catalog.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+          </div>
+        </section>
+
+        <section id="videos-manager" class="scroll-mt-24 py-10 border-t border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-2 text-xs font-mono text-sky-600 dark:text-sky-400 mb-2">ROLE // BRANCH MANAGER · 7 VIDEOS</div>
+          <h3 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white mb-2">Branch Manager</h3>
+          <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-6">Runs a branch by exception: approves discounts, reviews payments, refunds, reconciles and reads the numbers.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <article id="video-manager-01-accept-invite" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/manager/01-accept-invite.webm#t=0.5" aria-label="Accept the invitation"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 4/35</span><span>manager/01-accept-invite</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Accept the invitation</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">The manager opens the invitation link, chooses a password and lands in the app.</p>
+                  <a href="videos/manager/01-accept-invite.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-manager-06-refund-and-cancel" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/manager/06-refund-and-cancel.webm#t=0.5" aria-label="Refund a deposit and cancel the deal"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 25/35</span><span>manager/06-refund-and-cancel</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Refund a deposit and cancel the deal</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">The buyer withdraws after paying the deposit: the manager refunds it (the ledger gets a reversal) and cancels the deal.</p>
+                  <a href="videos/manager/06-refund-and-cancel.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-manager-02-branch-overview" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/manager/02-branch-overview.webm#t=0.5" aria-label="Branch overview"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 27/35</span><span>manager/02-branch-overview</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Branch overview</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">The manager's dashboard: items waiting for them, their branch and their team.</p>
+                  <a href="videos/manager/02-branch-overview.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-manager-03-approve-discount" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/manager/03-approve-discount.webm#t=0.5" aria-label="Approve a discount"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 28/35</span><span>manager/03-approve-discount</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Approve a discount</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">The manager approves the staff's discount request and the vehicle gets reserved.</p>
+                  <a href="videos/manager/03-approve-discount.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-manager-04-review-payment" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/manager/04-review-payment.webm#t=0.5" aria-label="Review a payment"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 30/35</span><span>manager/04-review-payment</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Review a payment</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">The manager checks the confirmed payment's details and marks it as matching.</p>
+                  <a href="videos/manager/04-review-payment.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-manager-07-reconcile-ledger" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/manager/07-reconcile-ledger.webm#t=0.5" aria-label="Reconcile the ledger"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 33/35</span><span>manager/07-reconcile-ledger</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Reconcile the ledger</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">Mark a posted ledger transaction as reconciled after matching it with the bank statement.</p>
+                  <a href="videos/manager/07-reconcile-ledger.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-manager-05-finance-analytics" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/manager/05-finance-analytics.webm#t=0.5" aria-label="Finance and analytics"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 35/35</span><span>manager/05-finance-analytics</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Finance and analytics</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">The branch's finance and analytics after the sale is completed.</p>
+                  <a href="videos/manager/05-finance-analytics.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+          </div>
+        </section>
+
+        <section id="videos-branch-staff" class="scroll-mt-24 py-10 border-t border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-2 text-xs font-mono text-sky-600 dark:text-sky-400 mb-2">ROLE // BRANCH STAFF · 12 VIDEOS</div>
+          <h3 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white mb-2">Branch Staff</h3>
+          <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-6">Does the daily work: stock, publishing, social posts, buyer messages, sales, payments, handover and expenses.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <article id="video-branch-staff-01-accept-invite" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/branch-staff/01-accept-invite.webm#t=0.5" aria-label="Accept the invitation"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 7/35</span><span>branch-staff/01-accept-invite</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Accept the invitation</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">The staff member opens the invitation link, chooses a password and lands in the branch workspace.</p>
+                  <a href="videos/branch-staff/01-accept-invite.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-branch-staff-02-add-inventory" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/branch-staff/02-add-inventory.webm#t=0.5" aria-label="Add a vehicle and list it"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 15/35</span><span>branch-staff/02-add-inventory</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Add a vehicle and list it</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">Add a vehicle and list it for sale, then prove it appears on the public web marketplace with the same stock id, price and branch.</p>
+                  <a href="videos/branch-staff/02-add-inventory.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-branch-staff-03-prepare-and-publish" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/branch-staff/03-prepare-and-publish.webm#t=0.5" aria-label="Prepare a unit and publish"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 16/35</span><span>branch-staff/03-prepare-and-publish</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Prepare a unit and publish</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">Save a unit as draft (not on the marketplace), add photos, record the inspection and repairs, publish, then prove it is now on the marketplace.</p>
+                  <a href="videos/branch-staff/03-prepare-and-publish.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-branch-staff-04-post-to-facebook" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/branch-staff/04-post-to-facebook.webm#t=0.5" aria-label="Post a vehicle to Facebook"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 17/35</span><span>branch-staff/04-post-to-facebook</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Post a vehicle to Facebook</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">Share a vehicle to the company Facebook Page with an auto-generated design and caption, then open the real Facebook post.</p>
+                  <a href="videos/branch-staff/04-post-to-facebook.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-branch-staff-08-reply-buyer-message" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/branch-staff/08-reply-buyer-message.webm#t=0.5" aria-label="Reply to a buyer"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 22/35</span><span>branch-staff/08-reply-buyer-message</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Reply to a buyer</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">Answer the buyer's question in the staff inbox, then prove the reply shows in the buyer's chat on the marketplace.</p>
+                  <a href="videos/branch-staff/08-reply-buyer-message.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-branch-staff-10-confirm-test-drive" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/branch-staff/10-confirm-test-drive.webm#t=0.5" aria-label="Confirm a test drive"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 23/35</span><span>branch-staff/10-confirm-test-drive</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Confirm a test drive</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">Confirm the buyer's test-drive request; the buyer's account on the marketplace shows it confirmed.</p>
+                  <a href="videos/branch-staff/10-confirm-test-drive.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-branch-staff-11-handle-purchase-request" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/branch-staff/11-handle-purchase-request.webm#t=0.5" aria-label="Handle a purchase request"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 24/35</span><span>branch-staff/11-handle-purchase-request</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Handle a purchase request</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">Turn the buyer's credit purchase request into a deal with a deposit and a reservation; the buyer sees the progress.</p>
+                  <a href="videos/branch-staff/11-handle-purchase-request.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-branch-staff-05-customer-and-sale" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/branch-staff/05-customer-and-sale.webm#t=0.5" aria-label="Walk-in customer and sale"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 26/35</span><span>branch-staff/05-customer-and-sale</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Walk-in customer and sale</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">A walk-in customer buys with a discount above policy; the app escalates it to the manager instead of reserving.</p>
+                  <a href="videos/branch-staff/05-customer-and-sale.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-branch-staff-06-record-payment" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/branch-staff/06-record-payment.webm#t=0.5" aria-label="Record a payment"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 29/35</span><span>branch-staff/06-record-payment</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Record a payment</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">Record the customer's full bank-transfer payment after the discount is approved.</p>
+                  <a href="videos/branch-staff/06-record-payment.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-branch-staff-07-handover-sold" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/branch-staff/07-handover-sold.webm#t=0.5" aria-label="Hand over and mark sold"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 31/35</span><span>branch-staff/07-handover-sold</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Hand over and mark sold</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">Hand over the car: the vehicle disappears from the marketplace and the Facebook post is marked sold automatically.</p>
+                  <a href="videos/branch-staff/07-handover-sold.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-branch-staff-12-cancel-test-drive-after-sale" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/branch-staff/12-cancel-test-drive-after-sale.webm#t=0.5" aria-label="Cancel a test drive after a sale"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 32/35</span><span>branch-staff/12-cancel-test-drive-after-sale</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Cancel a test drive after a sale</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">The car was sold but a buyer still has a confirmed test drive: staff cancel it and the buyer is told in the chat.</p>
+                  <a href="videos/branch-staff/12-cancel-test-drive-after-sale.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-branch-staff-09-record-expense" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/branch-staff/09-record-expense.webm#t=0.5" aria-label="Record a branch expense"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 34/35</span><span>branch-staff/09-record-expense</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Record a branch expense</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">Record a branch expense under Finance → Expenses.</p>
+                  <a href="videos/branch-staff/09-record-expense.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+          </div>
+        </section>
+
+        <section id="videos-buyer" class="scroll-mt-24 py-10 border-t border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-2 text-xs font-mono text-sky-600 dark:text-sky-400 mb-2">ROLE // BUYER · 4 VIDEOS</div>
+          <h3 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white mb-2">Buyer</h3>
+          <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-6">Uses the public web marketplace: browses, asks questions, requests test drives and starts a purchase.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <article id="video-buyer-01-browse-and-search" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/buyer/01-browse-and-search.webm#t=0.5" aria-label="Browse and search the marketplace"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 18/35</span><span>buyer/01-browse-and-search</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Browse and search the marketplace</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">Browse the public marketplace without an account: search, filters and a listing's detail page.</p>
+                  <a href="videos/buyer/01-browse-and-search.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-buyer-02-ask-seller" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/buyer/02-ask-seller.webm#t=0.5" aria-label="Ask the seller a question"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 19/35</span><span>buyer/02-ask-seller</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Ask the seller a question</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">A signed-in buyer asks the branch about a vehicle from the website.</p>
+                  <a href="videos/buyer/02-ask-seller.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-buyer-03-request-test-drive" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/buyer/03-request-test-drive.webm#t=0.5" aria-label="Request a test drive"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 20/35</span><span>buyer/03-request-test-drive</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Request a test drive</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">The buyer requests a test drive without sending any chat message first.</p>
+                  <a href="videos/buyer/03-request-test-drive.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+              <article id="video-buyer-04-buy-now" class="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm overflow-hidden flex flex-col">
+                <video class="local-video w-full aspect-video block bg-black" controls playsinline preload="metadata" src="videos/buyer/04-buy-now.webm#t=0.5" aria-label="Buy now with a credit request"></video>
+                <div class="p-4 flex flex-col gap-2 flex-1">
+                  <div class="flex items-center gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400"><span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">STEP 21/35</span><span>buyer/04-buy-now</span></div>
+                  <h4 class="font-semibold text-slate-900 dark:text-white text-sm">Buy now with a credit request</h4>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex-1">The buyer clicks Buy now with a credit request; the request and test drive appear in the branch inbox.</p>
+                  <a href="videos/buyer/04-buy-now.webm" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline">Open video in a new tab <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5M19 5l-9 9M10 5H5v14h14v-5"/></svg></a>
+                </div>
+              </article>
+          </div>
+        </section>
+        <!-- VIDEOS:SECTIONS:END -->
+
+
+        <!-- Footer -->
+        <footer class="mt-16 pt-8 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 dark:text-slate-400 gap-4">
+          <div>Apex Motors System Design Specification &bull; Generated from v2.0 Functional Spec</div>
+          <div class="font-mono">Storage Key: apex.db.v2 | Session Key: apex.session</div>
+        </footer>
+      </main>
+
+      <!-- Right "On This Page" TOC -->
+      <aside class="hidden xl:block w-56 flex-none pl-6 py-10 sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-900 dark:text-slate-200 mb-3">On this page</div>
+        <ul id="toc-list" class="space-y-2.5 text-xs text-slate-500 dark:text-slate-400">
+          <li><a href="#overview" class="toc-link hover:text-slate-900 dark:hover:text-slate-200 block">System Overview</a></li>
+          <li><a href="#architecture" class="toc-link hover:text-slate-900 dark:hover:text-slate-200 block">High-Level Architecture</a></li>
+          <li><a href="#multi-branch" class="toc-link hover:text-slate-900 dark:hover:text-slate-200 block">Multi-Branch Topology</a></li>
+          <li><a href="#auth-flow" class="toc-link hover:text-slate-900 dark:hover:text-slate-200 block">Authentication Sequence</a></li>
+          <li><a href="#rbac" class="toc-link hover:text-slate-900 dark:hover:text-slate-200 block">RBAC &amp; Scope Matrix</a></li>
+          <li><a href="#erd" class="toc-link hover:text-slate-900 dark:hover:text-slate-200 block">Entity Relationship (ERD)</a></li>
+          <li><a href="#vehicle-lifecycle" class="toc-link hover:text-slate-900 dark:hover:text-slate-200 block">Vehicle Stock Lifecycle</a></li>
+          <li><a href="#deal-pipeline" class="toc-link hover:text-slate-900 dark:hover:text-slate-200 block">Deal &amp; Discount Approval</a></li>
+          <li><a href="#payment-ledger" class="toc-link hover:text-slate-900 dark:hover:text-slate-200 block">Payment &amp; Ledger Flow</a></li>
+          <li><a href="#customer-crm" class="toc-link hover:text-slate-900 dark:hover:text-slate-200 block">Customer CRM Funnel</a></li>
+          <li><a href="#analytics-engine" class="toc-link hover:text-slate-900 dark:hover:text-slate-200 block">Analytics &amp; Data Sources</a></li>
+          <li><a href="#storage-ids" class="toc-link hover:text-slate-900 dark:hover:text-slate-200 block">Storage &amp; ID Generators</a></li>
+          <!-- VIDEOS:TOC:START --><li><a href="#feature-videos" class="toc-link hover:text-slate-900 dark:hover:text-slate-200 block">Feature Videos</a></li><!-- VIDEOS:TOC:END -->
+        </ul>
+      </aside>
+
+    </div>
+  </div>
+
+  <script>
+    // 1. Preserve original Mermaid diagram definitions for theme re-rendering
+    const mermaidNodes = document.querySelectorAll('.mermaid');
+    mermaidNodes.forEach((node) => {
+      node.setAttribute('data-diagram', node.textContent.trim());
+    });
+
+    function renderMermaid(isDark) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: isDark ? 'dark' : 'base',
+        securityLevel: 'loose',
+        fontFamily: 'Manrope, ui-sans-serif, system-ui, sans-serif',
+        themeVariables: isDark ? {
+          primaryColor: '#1e2632',
+          primaryTextColor: '#f2f5f8',
+          primaryBorderColor: '#ff7138',
+          lineColor: '#758191',
+          secondaryColor: '#181e27',
+          tertiaryColor: '#11161d',
+          background: '#0b0e12',
+          mainBkg: '#1e2632',
+          nodeBorder: '#ff7138',
+          clusterBkg: 'rgba(24,30,39,0.7)',
+          clusterBorder: 'rgba(205,216,230,0.12)',
+          edgeLabelBackground: '#0b0e12',
+          titleColor: '#f2f5f8',
+          labelBoxBorderColor: '#ff7138',
+          actorBkg: '#1e2632',
+          actorBorder: '#ff7138',
+          actorTextColor: '#f2f5f8',
+          signalColor: '#a7b1be',
+          signalTextColor: '#f2f5f8'
+        } : {
+          primaryColor: '#fff1e9',
+          primaryTextColor: '#111821',
+          primaryBorderColor: '#f05a1c',
+          lineColor: '#687484',
+          secondaryColor: '#ffffff',
+          tertiaryColor: '#f3f5f8',
+          background: '#eef1f5',
+          mainBkg: '#fff1e9',
+          nodeBorder: '#f05a1c',
+          clusterBkg: 'rgba(255,255,255,0.8)',
+          clusterBorder: 'rgba(20,32,48,0.12)',
+          edgeLabelBackground: '#ffffff',
+          titleColor: '#111821',
+          labelBoxBorderColor: '#f05a1c',
+          actorBkg: '#fff1e9',
+          actorBorder: '#f05a1c',
+          actorTextColor: '#111821',
+          signalColor: '#46515f',
+          signalTextColor: '#111821'
+        }
+      });
+
+      mermaidNodes.forEach((node) => {
+        node.removeAttribute('data-processed');
+        node.innerHTML = node.getAttribute('data-diagram');
+      });
+
+      mermaid.run({ nodes: mermaidNodes });
+    }
+
+    // 2. Dark / Light Theme Management
+    const htmlEl = document.documentElement;
+    const savedTheme = localStorage.getItem('apex-docs-theme');
+    const initialDark = savedTheme ? savedTheme === 'dark' : true;
+
+    if (initialDark) htmlEl.classList.add('dark');
+    renderMermaid(initialDark);
+
+    document.getElementById('theme-toggle').addEventListener('click', () => {
+      const isDark = htmlEl.classList.toggle('dark');
+      localStorage.setItem('apex-docs-theme', isDark ? 'dark' : 'light');
+      renderMermaid(isDark);
+    });
+
+    // 3. Mobile Navigation Drawer
+    const mobileDrawer = document.getElementById('mobile-drawer');
+    const mobileNavClone = document.getElementById('mobile-nav-clone');
+    mobileNavClone.innerHTML = document.getElementById('desktop-nav').innerHTML;
+
+    document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+      mobileDrawer.classList.remove('hidden');
+    });
+    const closeDrawer = () => mobileDrawer.classList.add('hidden');
+    document.getElementById('mobile-close-btn').addEventListener('click', closeDrawer);
+    document.getElementById('mobile-backdrop').addEventListener('click', closeDrawer);
+    mobileNavClone.querySelectorAll('a').forEach(a => a.addEventListener('click', closeDrawer));
+
+    // 4. ScrollSpy for Left Sidebar & Right TOC
+    const sections = document.querySelectorAll('main section[id]');
+    const navLinks = document.querySelectorAll('.nav-link');
+    const tocLinks = document.querySelectorAll('.toc-link');
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          const id = entry.target.getAttribute('id');
+          navLinks.forEach((link) => {
+            const active = link.getAttribute('href') === `#${id}`;
+            link.classList.toggle('border-sky-500', active);
+            link.classList.toggle('text-sky-600', active);
+            link.classList.toggle('dark:text-sky-400', active);
+            link.classList.toggle('font-medium', active);
+            link.classList.toggle('border-transparent', !active);
+          });
+          tocLinks.forEach((link) => {
+            const active = link.getAttribute('href') === `#${id}`;
+            link.classList.toggle('text-sky-600', active);
+            link.classList.toggle('dark:text-sky-400', active);
+            link.classList.toggle('font-semibold', active);
+          });
+        }
+      });
+    }, { rootMargin: '-20% 0px -70% 0px' });
+
+    sections.forEach((sec) => observer.observe(sec));
+
+    // 5. Interactive Analytics Source Filter
+    const filterBtns = document.querySelectorAll('.filter-btn');
+    const tableRows = document.querySelectorAll('#widget-table-body tr');
+
+    filterBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const filter = btn.getAttribute('data-filter');
+        filterBtns.forEach((b) => {
+          const isSelected = b === btn;
+          b.className = isSelected
+            ? 'filter-btn px-2.5 py-1 rounded-md text-xs font-medium bg-sky-500 text-white'
+            : 'filter-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700';
+        });
+        tableRows.forEach((row) => {
+          const src = row.getAttribute('data-source');
+          row.style.display = (filter === 'all' || src === filter) ? '' : 'none';
+        });
+      });
+    });
+
+    // 6. Quick Section Jump Search
+    const searchInput = document.getElementById('quick-search');
+    const searchResults = document.getElementById('search-results');
+    const indexItems = [
+      { title: 'System Overview & Pillars', href: '#overview', tag: 'Overview' },
+      { title: 'High-Level Architecture & Event Bus', href: '#architecture', tag: 'Diagram' },
+      { title: 'Multi-Branch Topology (JKS, BDG, SBY, TNG)', href: '#multi-branch', tag: 'Topology' },
+      { title: 'Authentication & Session Guard Sequence', href: '#auth-flow', tag: 'Diagram' },
+      { title: 'RBAC & Permission Scope Matrix', href: '#rbac', tag: 'Security' },
+      { title: 'Entity Relationship Diagram (apex.db.v2)', href: '#erd', tag: 'Diagram' },
+      { title: 'Vehicle Stock State Machine', href: '#vehicle-lifecycle', tag: 'Diagram' },
+      { title: 'Deal Pipeline & >5% Discount Approval', href: '#deal-pipeline', tag: 'Diagram' },
+      { title: 'Payment Channels, Midtrans & Ledger TRX', href: '#payment-ledger', tag: 'Diagram' },
+      { title: 'Customer CRM Funnel Progression', href: '#customer-crm', tag: 'Diagram' },
+      { title: 'Analytics Engine (Live, Scaled, Sample)', href: '#analytics-engine', tag: 'BI' },
+      { title: 'Deterministic IDs & 4.7MB Storage Quota', href: '#storage-ids', tag: 'Storage' },
+      /* VIDEOS:SEARCH:START */
+      { title: 'Feature Videos (all roles)', href: '#feature-videos', tag: 'Video' },
+      { title: "System Admin: Add a branch", href: '#video-system-admin-01-add-branch', tag: 'Video' },
+      { title: "System Admin: Complete the branch information", href: '#video-system-admin-02-branch-information', tag: 'Video' },
+      { title: "System Admin: Invite the branch manager", href: '#video-system-admin-03-invite-manager', tag: 'Video' },
+      { title: "Branch Manager: Accept the invitation", href: '#video-manager-01-accept-invite', tag: 'Video' },
+      { title: "System Admin: Assign the branch manager", href: '#video-system-admin-04-assign-branch-manager', tag: 'Video' },
+      { title: "System Admin: Invite branch staff", href: '#video-system-admin-05-invite-branch-staff', tag: 'Video' },
+      { title: "Branch Staff: Accept the invitation", href: '#video-branch-staff-01-accept-invite', tag: 'Video' },
+      { title: "System Admin: Social sharing settings", href: '#video-system-admin-06-social-sharing-settings', tag: 'Video' },
+      { title: "System Admin: Sales policy", href: '#video-system-admin-07-sales-policy', tag: 'Video' },
+      { title: "System Admin: Users, roles and permissions", href: '#video-system-admin-08-roles-permissions', tag: 'Video' },
+      { title: "System Admin: Vehicle master catalog", href: '#video-system-admin-09-vehicle-catalog', tag: 'Video' },
+      { title: "System Admin: Add a vehicle catalog entry", href: '#video-system-admin-10-add-catalog-entry', tag: 'Video' },
+      { title: "System Manager: System configuration", href: '#video-system-manager-01-system-configuration', tag: 'Video' },
+      { title: "System Manager: Service catalog", href: '#video-system-manager-02-service-catalog', tag: 'Video' },
+      { title: "Branch Staff: Add a vehicle and list it", href: '#video-branch-staff-02-add-inventory', tag: 'Video' },
+      { title: "Branch Staff: Prepare a unit and publish", href: '#video-branch-staff-03-prepare-and-publish', tag: 'Video' },
+      { title: "Branch Staff: Post a vehicle to Facebook", href: '#video-branch-staff-04-post-to-facebook', tag: 'Video' },
+      { title: "Buyer: Browse and search the marketplace", href: '#video-buyer-01-browse-and-search', tag: 'Video' },
+      { title: "Buyer: Ask the seller a question", href: '#video-buyer-02-ask-seller', tag: 'Video' },
+      { title: "Buyer: Request a test drive", href: '#video-buyer-03-request-test-drive', tag: 'Video' },
+      { title: "Buyer: Buy now with a credit request", href: '#video-buyer-04-buy-now', tag: 'Video' },
+      { title: "Branch Staff: Reply to a buyer", href: '#video-branch-staff-08-reply-buyer-message', tag: 'Video' },
+      { title: "Branch Staff: Confirm a test drive", href: '#video-branch-staff-10-confirm-test-drive', tag: 'Video' },
+      { title: "Branch Staff: Handle a purchase request", href: '#video-branch-staff-11-handle-purchase-request', tag: 'Video' },
+      { title: "Branch Manager: Refund a deposit and cancel the deal", href: '#video-manager-06-refund-and-cancel', tag: 'Video' },
+      { title: "Branch Staff: Walk-in customer and sale", href: '#video-branch-staff-05-customer-and-sale', tag: 'Video' },
+      { title: "Branch Manager: Branch overview", href: '#video-manager-02-branch-overview', tag: 'Video' },
+      { title: "Branch Manager: Approve a discount", href: '#video-manager-03-approve-discount', tag: 'Video' },
+      { title: "Branch Staff: Record a payment", href: '#video-branch-staff-06-record-payment', tag: 'Video' },
+      { title: "Branch Manager: Review a payment", href: '#video-manager-04-review-payment', tag: 'Video' },
+      { title: "Branch Staff: Hand over and mark sold", href: '#video-branch-staff-07-handover-sold', tag: 'Video' },
+      { title: "Branch Staff: Cancel a test drive after a sale", href: '#video-branch-staff-12-cancel-test-drive-after-sale', tag: 'Video' },
+      { title: "Branch Manager: Reconcile the ledger", href: '#video-manager-07-reconcile-ledger', tag: 'Video' },
+      { title: "Branch Staff: Record a branch expense", href: '#video-branch-staff-09-record-expense', tag: 'Video' },
+      { title: "Branch Manager: Finance and analytics", href: '#video-manager-05-finance-analytics', tag: 'Video' },
+      /* VIDEOS:SEARCH:END */
+    ];
+
+    searchInput.addEventListener('input', (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      if (!q) {
+        searchResults.classList.add('hidden');
+        return;
+      }
+      const matches = indexItems.filter(i => i.title.toLowerCase().includes(q) || i.tag.toLowerCase().includes(q));
+      if (!matches.length) {
+        searchResults.innerHTML = `<div class="px-3 py-2 text-slate-400">No matching section</div>`;
+      } else {
+        searchResults.innerHTML = matches.map(m => `
+          <a href="${m.href}" class="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200">
+            <span>${m.title}</span>
+            <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400">${m.tag}</span>
+          </a>
+        `).join('');
+      }
+      searchResults.classList.remove('hidden');
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) {
+        searchResults.classList.add('hidden');
+      }
+    });
+  </script>
+  <!-- VIDEOS:SCRIPT:START -->
+  <script>
+    // Local videos (web-docs): only one plays at a time.
+    document.querySelectorAll('video.local-video').forEach((vid) => {
+      vid.addEventListener('play', () => document.querySelectorAll('video.local-video').forEach((o) => o !== vid && o.pause()));
+    });
+    // Feature videos: load the YouTube player only when a card is clicked (35 embeds would be heavy).
+    // YouTube refuses embeds on a page opened from disk (file://, no referrer → "Error 153"): open YouTube instead.
+    document.querySelectorAll('.yt-facade').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (location.protocol === 'file:') {
+          window.open('https://www.youtube.com/watch?v=' + btn.dataset.yt, '_blank', 'noopener');
+          return;
+        }
+        const f = document.createElement('iframe');
+        f.src = 'https://www.youtube-nocookie.com/embed/' + btn.dataset.yt + '?autoplay=1&rel=0';
+        f.title = btn.getAttribute('aria-label');
+        f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+        f.referrerPolicy = 'strict-origin-when-cross-origin';
+        f.allowFullscreen = true;
+        f.className = 'w-full aspect-video block';
+        btn.replaceWith(f);
+      });
+    });
+  </script>
+  <!-- VIDEOS:SCRIPT:END -->
+</body>
+</html>
